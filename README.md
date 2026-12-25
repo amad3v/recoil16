@@ -7,7 +7,7 @@ Linux kernel drivers for the **PCSpecialist Recoil 16 AMD**, a rebadged
 | -------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
 | Keyboard backlight (monochrome white, colour-corrected)                    | `ite8291-mono`                                 | `/sys/class/leds/ite8291:white:kbd_backlight`               |
 | RGB lightbar                                                               | `ite8233-lightbar`                             | `/sys/class/leds/rgb:lightbar`                              |
-| Fn+F6 / Fn+F7 backlight keys with desktop OSD                              | `uniwill-laptop`                               | `KEY_KBDILLUMDOWN` / `KEY_KBDILLUMUP`                       |
+| Fn+F6 / Fn+F7 backlight keys with desktop OSD                              | `ite8291-mono` + `uniwill-laptop`              | `KEY_KBDILLUMDOWN` / `KEY_KBDILLUMUP`                       |
 | Sc key (next to F12): rotate the screen 180°                               | `uniwill-laptop` + `recoil16ctl screen rotate` | `KEY_ROTATE_DISPLAY`                                        |
 | Copilot key back to Right Ctrl                                             | `copilot-rctrl`                                | built-in keyboard (no virtual device)                       |
 | Power modes (office / balance / turbo) with mode button and desktop slider | `uniwill-laptop`                               | `/sys/firmware/acpi/platform_profile`                       |
@@ -279,7 +279,7 @@ are documented there.
 | Key           | Behaviour                                                | Handled by                                                    |
 | ------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
 | Fn+F2         | Locks/unlocks the Super (Windows) key                    | EC; state in `INOU0000:00/super_key_enable`                   |
-| Fn+F6 / Fn+F7 | Keyboard backlight down/up, with the desktop's indicator | `uniwill-laptop` → UPower                                     |
+| Fn+F6 / Fn+F7 | Keyboard backlight down/up, with the desktop's indicator | `ite8291-mono` → UPower                                       |
 | Fn+Sc         | Camera on/off (the USB camera disappears from the bus)   | EC only, nothing reaches the OS                               |
 | Sc            | Rotates the screen 180° (for the lay-flat hinge)         | `uniwill-laptop` (WMI `0xd0` → `KEY_ROTATE_DISPLAY`) + script |
 | Mode button   | Cycles the power modes                                   | `uniwill-laptop`                                              |
