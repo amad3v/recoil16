@@ -9,9 +9,8 @@ pkgdesc="Drivers for the PCSpecialist Recoil 16 AMD (TUXEDO Stellaris 16 Gen7): 
 arch=('x86_64')
 url="https://github.com/amad3v/recoil16"
 license=('GPL-2.0-only' 'GPL-2.0-or-later')
-depends=('dkms')
-optdepends=('linux-headers: build the modules for the linux kernel'
-  'recoil16ctl: the control tool (charge modes, lightbar, status and checks)')
+depends=('dkms' 'recoil16ctl')
+optdepends=('linux-headers: build the modules for the linux kernel')
 conflicts=('recoil16-dkms-git')
 install=recoil16.install
 # no binaries in this package

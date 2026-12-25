@@ -30,7 +30,8 @@ If you already loaded the modules by hand (for example with
 
 ## A. Arch Linux: AUR package (recommended)
 
-Two package pairs; install one drivers package and one `recoil16ctl` package:
+Install one drivers package; it depends on `recoil16ctl`, which either
+`recoil16ctl` package provides:
 
 | Package | Builds |
 |---|---|
@@ -42,19 +43,17 @@ Two package pairs; install one drivers package and one `recoil16ctl` package:
 With an AUR helper:
 
 ```sh
-yay -S recoil16-dkms recoil16ctl          # or: paru -S recoil16-dkms recoil16ctl
+yay -S recoil16-dkms          # or: paru -S recoil16-dkms
 ```
 
-Without one:
+Without one, `recoil16ctl` first:
 
 ```sh
+git clone https://aur.archlinux.org/recoil16ctl.git
+(cd recoil16ctl && makepkg -si)
 git clone https://aur.archlinux.org/recoil16-dkms.git
-cd recoil16-dkms
-makepkg -si
+(cd recoil16-dkms && makepkg -si)
 ```
-
-then build and install `recoil16ctl` the same way, from its own AUR package
-(see [amad3v/recoil16ctl](https://github.com/amad3v/recoil16ctl)).
 
 The same `PKGBUILD`s are in this repository under
 [`packaging/aur/`](../packaging/aur). To build a local checkout, including
@@ -65,11 +64,10 @@ cd recoil16/packaging/aur/recoil16-dkms-git
 RECOIL16_GIT="file://$(realpath ../../..)" makepkg -si
 ```
 
-**Upgrading from recoil16-dkms 1.3.0 or older:** recoil16ctl 1.4.0 and
-recoil16-dkms 1.3.0 can't both own `/usr/bin/recoil16ctl` and friends, and
-pacman would install them in separate transactions; upgrading the drivers
-first removes the files, then `yay -S recoil16ctl` reinstalls them from its
-own package. Run `yay -Syu` first, then `yay -S recoil16ctl`.
+**Upgrading from recoil16-dkms 1.3.0 or older:** that package owns
+`/usr/bin/recoil16ctl`, which now comes from the `recoil16ctl` package. Run
+`sudo pacman -R recoil16-dkms`, then `yay -S recoil16-dkms`, and set the
+charge mode again.
 
 **What pacman does:**
 1. Installs the module sources to `/usr/src/recoil16-<version>/`. The DKMS
@@ -87,8 +85,8 @@ sudo recoil16ctl battery mode long-life   # optional: charge to ~93% (trickle: ~
 
 **Update:** `git pull`, then `makepkg -si` again, then reboot.
 
-**Remove:** `sudo pacman -R recoil16-dkms` (or `recoil16-dkms-git`), then reboot; remove
-`recoil16ctl` the same way if it's installed. Removing `recoil16ctl` deletes its
+**Remove:** `sudo pacman -R recoil16-dkms recoil16ctl` (or the `-git`
+packages), then reboot. Removing `recoil16ctl` deletes its
 charge-mode udev rule; the EC is back to Standard after the reboot.
 
 ---

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Mohamed Jouini <amad3v@gmail.com>
-Date: Sat, 26 Sep 2026 17:27:40 +0100
-Subject: [PATCH 4/4] platform/x86: uniwill-laptop: Report learned battery
+Date: Fri, 25 Dec 2026 12:00:00 +0100
+Subject: [PATCH 2/3] platform/x86: uniwill-laptop: Report learned battery
  capacity and cycle count
 
 The Recoil 16 firmware implements only ACPI _BIF: it reports the design
@@ -16,19 +16,19 @@ Signed-off-by: Mohamed Jouini <amad3v@gmail.com>
  1 file changed, 175 insertions(+), 10 deletions(-)
 
 diff --git a/drivers/platform/x86/uniwill/uniwill-acpi.c b/drivers/platform/x86/uniwill/uniwill-acpi.c
-index d49d4cb..f6db45e 100644
+index e33ee28..543afe8 100644
 --- a/drivers/platform/x86/uniwill/uniwill-acpi.c
 +++ b/drivers/platform/x86/uniwill/uniwill-acpi.c
-@@ -344,6 +344,8 @@
- #define UNIWILL_FEATURE_NVIDIA_CTGP_CONTROL	BIT(10)
- #define UNIWILL_FEATURE_USB_C_POWER_PRIORITY	BIT(11)
- #define UNIWILL_FEATURE_PERFORMANCE_MODES	BIT(12)
+@@ -381,6 +381,8 @@
+ #define UNIWILL_FEATURE_AC_AUTO_BOOT		BIT(13)
+ #define UNIWILL_FEATURE_USB_POWERSHARE		BIT(14)
+ #define UNIWILL_FEATURE_PERFORMANCE_MODES	BIT(15)
 +/* EC battery data (learned capacity, cycles); ACPI _BIF hides it below 50 cycles */
-+#define UNIWILL_FEATURE_BATTERY_INFO		BIT(13)
++#define UNIWILL_FEATURE_BATTERY_INFO		BIT(16)
  
  enum usb_c_power_priority_options {
  	USB_C_POWER_PRIORITY_CHARGING = 0,
-@@ -615,6 +617,12 @@ static bool uniwill_readable_reg(struct device *dev, unsigned int reg)
+@@ -685,6 +687,12 @@ static bool uniwill_readable_reg(struct device *dev, unsigned int reg)
  	case EC_ADDR_CTGP_DB_TPP_OFFSET:
  	case EC_ADDR_CTGP_DB_DB_OFFSET:
  	case EC_ADDR_USB_C_POWER_PRIORITY:
@@ -41,7 +41,7 @@ index d49d4cb..f6db45e 100644
  		return true;
  	default:
  		return false;
-@@ -640,6 +648,12 @@ static bool uniwill_volatile_reg(struct device *dev, unsigned int reg)
+@@ -713,6 +721,12 @@ static bool uniwill_volatile_reg(struct device *dev, unsigned int reg)
  	case EC_ADDR_OEM_4:
  	case EC_ADDR_CHARGE_CTRL:
  	case EC_ADDR_USB_C_POWER_PRIORITY:
@@ -54,7 +54,7 @@ index d49d4cb..f6db45e 100644
  		return true;
  	default:
  		return false;
-@@ -659,6 +673,69 @@ static const struct regmap_config uniwill_ec_config = {
+@@ -732,6 +746,69 @@ static const struct regmap_config uniwill_ec_config = {
  	.use_single_write = true,
  };
  
@@ -124,9 +124,9 @@ index d49d4cb..f6db45e 100644
  static int uniwill_write_fn_lock(struct uniwill_data *data, bool status)
  {
  	unsigned int value;
-@@ -1096,6 +1173,39 @@ static int usb_c_power_priority_init(struct uniwill_data *data)
- 	return 0;
- }
+@@ -1232,6 +1309,39 @@ static ssize_t usb_powershare_high_show(struct device *dev, struct device_attrib
+ 
+ static DEVICE_ATTR_RW(usb_powershare_high);
  
 +static ssize_t battery_cycle_count_show(struct device *dev, struct device_attribute *attr,
 +					char *buf)
@@ -164,17 +164,17 @@ index d49d4cb..f6db45e 100644
  static struct attribute *uniwill_attrs[] = {
  	/* Keyboard-related */
  	&dev_attr_fn_lock.attr,
-@@ -1107,6 +1217,9 @@ static struct attribute *uniwill_attrs[] = {
- 	/* Power-management-related */
- 	&dev_attr_ctgp_offset.attr,
+@@ -1244,6 +1354,9 @@ static struct attribute *uniwill_attrs[] = {
  	&dev_attr_usb_c_power_priority.attr,
+ 	&dev_attr_ac_auto_boot.attr,
+ 	&dev_attr_usb_powershare_high.attr,
 +	/* Battery-related */
 +	&dev_attr_battery_cycle_count.attr,
 +	&dev_attr_battery_full_capacity.attr,
  	NULL
  };
  
-@@ -1146,6 +1259,12 @@ static umode_t uniwill_attr_is_visible(struct kobject *kobj, struct attribute *a
+@@ -1292,6 +1405,12 @@ static umode_t uniwill_attr_is_visible(struct kobject *kobj, struct attribute *a
  			return attr->mode;
  	}
  
@@ -187,7 +187,7 @@ index d49d4cb..f6db45e 100644
  	return 0;
  }
  
-@@ -1553,6 +1672,8 @@ static int uniwill_get_property(struct power_supply *psy, const struct power_sup
+@@ -2034,6 +2153,8 @@ static int uniwill_get_property(struct power_supply *psy, const struct power_sup
  		regval = FIELD_GET(CHARGE_CTRL_MASK, regval);
  		val->intval = uniwill_sanitize_battery_threshold(regval);
  		return 0;
@@ -196,7 +196,7 @@ index d49d4cb..f6db45e 100644
  	default:
  		return -EINVAL;
  	}
-@@ -1659,6 +1780,56 @@ static const struct power_supply_ext uniwill_charge_modes_extension = {
+@@ -2140,6 +2261,56 @@ static const struct power_supply_ext uniwill_charge_modes_extension = {
  	.property_is_writeable = uniwill_property_is_writeable,
  };
  
@@ -253,7 +253,7 @@ index d49d4cb..f6db45e 100644
  static int uniwill_add_battery(struct power_supply *battery, struct acpi_battery_hook *hook)
  {
  	struct uniwill_data *data = container_of(hook, struct uniwill_data, hook);
-@@ -1669,12 +1840,8 @@ static int uniwill_add_battery(struct power_supply *battery, struct acpi_battery
+@@ -2150,12 +2321,8 @@ static int uniwill_add_battery(struct power_supply *battery, struct acpi_battery
  	if (!entry)
  		return -ENOMEM;
  
@@ -268,7 +268,7 @@ index d49d4cb..f6db45e 100644
  
  	if (ret < 0) {
  		kfree(entry);
-@@ -1704,10 +1871,7 @@ static int uniwill_remove_battery(struct power_supply *battery, struct acpi_batt
+@@ -2185,10 +2352,7 @@ static int uniwill_remove_battery(struct power_supply *battery, struct acpi_batt
  		}
  	}
  
@@ -280,7 +280,7 @@ index d49d4cb..f6db45e 100644
  
  	return 0;
  }
-@@ -2355,6 +2519,7 @@ static struct uniwill_device_descriptor pcs_recoil16_amd_descriptor __initdata =
+@@ -3124,6 +3288,7 @@ static struct uniwill_device_descriptor pcs_recoil16_amd_descriptor __initdata =
  	.features = UNIWILL_FEATURE_FN_LOCK |
  		    UNIWILL_FEATURE_SUPER_KEY |
  		    UNIWILL_FEATURE_BATTERY_CHARGE_MODES |
@@ -289,5 +289,5 @@ index d49d4cb..f6db45e 100644
  		    UNIWILL_FEATURE_GPU_TEMP |
  		    UNIWILL_FEATURE_PRIMARY_FAN |
 -- 
-2.55.0
+2.98.0
 

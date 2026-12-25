@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mohamed Jouini <amad3v@gmail.com>
+Date: Fri, 25 Dec 2026 12:00:00 +0100
+Subject: [PATCH 3/3] platform/x86: uniwill-laptop: Build on 7.2 and 7.3
+
+Out-of-tree only. devm_kzalloc_obj() and the hw_offloaded callback of
+struct led_trigger are new in 7.4. Fall back to devm_kzalloc() and leave the
+callback out on older kernels; it only belongs to the lightbar trigger of
+other models.
+---
+ drivers/platform/x86/uniwill/uniwill-acpi.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/platform/x86/uniwill/uniwill-acpi.c b/drivers/platform/x86/uniwill/uniwill-acpi.c
+index 543afe8..1d3821f 100644
+--- a/drivers/platform/x86/uniwill/uniwill-acpi.c
++++ b/drivers/platform/x86/uniwill/uniwill-acpi.c
+@@ -47,11 +47,16 @@
+ #include <linux/sysfs.h>
+ #include <linux/types.h>
+ #include <linux/units.h>
++#include <linux/version.h>
+ 
+ #include <acpi/battery.h>
+ 
+ #include "uniwill-wmi.h"
+ 
++#ifndef devm_kzalloc_obj	/* new in 7.4 */
++#define devm_kzalloc_obj(dev, obj)	devm_kzalloc(dev, sizeof(obj), GFP_KERNEL)
++#endif
++
+ #define EC_ADDR_BAT_POWER_UNIT_1	0x0400
+ 
+ #define EC_ADDR_BAT_POWER_UNIT_2	0x0401
+@@ -1678,10 +1683,12 @@ static void uniwill_lightbar_trigger_deactivate(struct led_classdev *led_cdev)
+ 		dev_err(led_cdev->dev, "Failed to stop rainbow animation: %d\n", ret);
+ }
+ 
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+ static bool uniwill_lightbar_trigger_hw_offloaded(struct led_classdev *led_cdev)
+ {
+ 	return true;
+ }
++#endif
+ 
+ static struct led_hw_trigger_type uniwill_lightbar_trigger_type;
+ 
+@@ -1689,7 +1696,9 @@ static struct led_trigger uniwill_lightbar_trigger = {
+ 	.name = "uniwill-rainbow",
+ 	.activate = uniwill_lightbar_trigger_activate,
+ 	.deactivate = uniwill_lightbar_trigger_deactivate,
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+ 	.hw_offloaded = uniwill_lightbar_trigger_hw_offloaded,
++#endif
+ 	.trigger_type = &uniwill_lightbar_trigger_type,
+ };
+ 
+-- 
+2.98.0
+

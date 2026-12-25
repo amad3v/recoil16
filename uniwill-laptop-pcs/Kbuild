@@ -1,3 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0
 obj-m += uniwill-laptop.o
 uniwill-laptop-y := uniwill-acpi.o uniwill-wmi.o
+
+# The kernel after 7.4 renames devm_battery_hook_register(). Look at the header
+# instead of the version, so the sources stay identical to 7.4 plus patches/.
+ifneq ($(shell grep -s devm_acpi_battery_hook_register $(srctree)/include/acpi/battery.h),)
+ccflags-y += -Ddevm_battery_hook_register=devm_acpi_battery_hook_register
+endif

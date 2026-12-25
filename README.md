@@ -27,10 +27,11 @@ All of it can be controlled with **`recoil16ctl`** (see [below](#recoil16ctl)).
 
 ## Why this is needed
 
-Mainline Linux already ships `uniwill-laptop` with support for the Stellaris 16
-Gen7, but it only binds when DMI reports `sys_vendor=TUXEDO` and
-`board_name=X6FR5xxY`. The Recoil 16 reports `PCSpecialist` / `X6FR57TY`, so
-nothing loads. TUXEDO's own `tuxedo-drivers` matches on the same strings.
+Mainline Linux ships `uniwill-laptop`, and since 7.4 it recognises the Recoil 16
+(DMI `PCSpecialist` / `X6FR57TY`) and its Sc key. It still has no power modes
+and doesn't report the battery's real health on this laptop. Before 7.4 it only
+matches the TUXEDO Stellaris 16 Gen7 (`TUXEDO` / `X6FR5xxY`), so nothing loads.
+TUXEDO's own `tuxedo-drivers` matches on the TUXEDO strings too.
 
 The keyboard uses an ITE 8291 (rev 0.03) per-key RGB controller
 (`048d:600b`). Without a driver it's bound to `hid-generic` and nothing on the
@@ -39,15 +40,16 @@ desktop can control it.
 ## How it works
 
 - **`uniwill-laptop-pcs/`**: the mainline
-  `drivers/platform/x86/uniwill` driver (v7.2) with four changes, all in
+  `drivers/platform/x86/uniwill` driver (v7.4) with three changes, all in
   [`patches/`](uniwill-laptop-pcs/patches) as an upstream-style series:
-  1. a DMI entry for the Recoil 16 (the Stellaris 16 Gen7 AMD feature set,
-     with its charge modes);
-  2. `platform_profile` support for the firmware power modes, including the
+  1. `platform_profile` support for the firmware power modes, including the
      mode button (**experimental**: not upstream, see [Power modes](#power-modes));
-  3. the Sc key (WMI event `0xd0`) mapped to `KEY_ROTATE_DISPLAY`;
-  4. the battery's learned capacity and cycle count from the EC
-     (`state_of_health`, `battery_cycle_count`, `battery_full_capacity`).
+  2. the battery's learned capacity and cycle count from the EC
+     (`state_of_health`, `battery_cycle_count`, `battery_full_capacity`);
+  3. a small fallback so the 7.4 code also builds on 7.2 and 7.3.
+
+  The Recoil 16's DMI entry and the Sc key (WMI event `0xd0` →
+  `KEY_ROTATE_DISPLAY`) were patches here too; they are upstream since 7.4.
 
   As with any DKMS module that shares a name with an in-tree one, DKMS moves
   the stock `uniwill-laptop.ko` to `/var/lib/dkms/recoil16/original_module/`
@@ -77,8 +79,8 @@ desktop-specific code is involved.
 
 ## Requirements
 
-- Kernel 7.2 or newer for everything. `uniwill-laptop` tracks the 7.2 stable
-  branch and needs 7.2 APIs. On older kernels (e.g. 6.18 LTS), DKMS builds only
+- Kernel 7.2 or newer for everything. `uniwill-laptop` is the 7.4
+  driver and needs 7.2 APIs. On older kernels (e.g. 6.18 LTS), DKMS builds only
   the keyboard backlight, lightbar and Copilot modules. The Fn keys, power
   profiles, charge modes and Sc key need `uniwill-laptop`.
 - Kernel headers and `dkms` (Arch: `pacman -S linux-headers dkms`)
@@ -91,16 +93,16 @@ the 7.2 minimum for `uniwill-laptop`:
 
 | New kernel                             | Result                                                                                                                       |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 7.2.x, 7.3, 8.x, …                     | All four modules rebuilt; `recoil16ctl check` expects them all                                                               |
+| 7.2.x, 7.3, 7.4, 8.x, …                | All four modules rebuilt; `recoil16ctl check` expects them all                                                               |
 | Older than 7.2 (e.g. 6.19.x, 6.18 LTS) | Only the keyboard backlight, lightbar and Copilot modules; `check` reports the missing `uniwill-laptop` features as warnings |
 
-`uniwill-laptop-pcs/` is a copy of the 7.2 driver. A later kernel that
+`uniwill-laptop-pcs/` is a copy of the 7.4 driver. A later kernel that
 changes an internal API can break its DKMS build. `recoil16ctl check` then
 reports `dkms: … not installed for <kernel>`, and the stock kernel keeps
-working without the Recoil 16 features until the copy is updated from that
-kernel's `drivers/platform/x86/uniwill/`. The lasting fix is upstreaming
-[`patches/`](uniwill-laptop-pcs/patches), after which the stock module
-supports the laptop.
+working until the copy is updated from that kernel's
+`drivers/platform/x86/uniwill/`: from 7.4 on without the power modes and the
+real battery health, before 7.4 without any `uniwill-laptop` feature. The
+lasting fix is upstreaming the rest of [`patches/`](uniwill-laptop-pcs/patches).
 
 ## Install
 
@@ -110,7 +112,7 @@ for the full runbook. The short version:
 
 ```sh
 # Arch Linux (AUR): latest release, or recoil16-dkms-git for the latest commit
-yay -S recoil16-dkms recoil16ctl
+yay -S recoil16-dkms        # brings in recoil16ctl
 
 # or, on any distribution with DKMS
 cd recoil16 && sudo scripts/install.sh long-life   # charge mode: standard | long-life | trickle
@@ -118,7 +120,7 @@ cd recoil16 && sudo scripts/install.sh long-life   # charge mode: standard | lon
 
 Then reboot and run `recoil16ctl check`.
 
-Upgrading from 1.3.0 or older: `yay -Syu`, then `yay -S recoil16ctl` (see
+Upgrading from 1.3.0 or older: remove `recoil16-dkms` first (see
 [INSTALL](docs/INSTALL.md)).
 
 To try the modules for the current boot only, without installing anything:
@@ -322,21 +324,30 @@ elsewhere (the Fn keys, UPower, the desktop) is unaffected.
 ```sh
 D=/sys/bus/platform/devices/INOU0000:00
 cat $D/fn_lock $D/super_key_enable
+echo 1 | sudo tee $D/ac_auto_boot          # boot when the charger is connected
+echo 1 | sudo tee $D/usb_powershare_high   # USB ports stay powered while off or hibernating
 sensors | grep -A5 uniwill
 ```
 
+Don't turn on `ac_auto_boot` and `usb_powershare_high` together: the driver
+doesn't support that. `recoil16ctl ac-auto-boot` and `recoil16ctl usb-powershare`
+(1.6.0 or newer) refuse it.
+
+`ac_auto_boot` stays set across a power-off. `usb_powershare_high` doesn't: the
+firmware turns it off again, so set it before each shutdown that needs it.
+
 ## Uninstall
 
-`sudo pacman -R recoil16-dkms` (or `recoil16-dkms-git`) for the Arch package, or `sudo scripts/uninstall.sh`
-(script install), then reboot. Remove `recoil16ctl` the same way
-(`sudo pacman -R recoil16ctl`) if it's installed; its own uninstall removes
-the charge-mode boot rule, and the EC is back to Standard after the reboot.
+`sudo pacman -R recoil16-dkms recoil16ctl` (or the `-git` packages) for the Arch packages, or
+`sudo scripts/uninstall.sh` (script install; remove `recoil16ctl` with its own
+script), then reboot. Removing `recoil16ctl` removes the charge-mode boot rule,
+and the EC is back to Standard after the reboot.
 
 ## Tested on
 
 | Model                      | DMI board  | BIOS        | Kernel        |
 | -------------------------- | ---------- | ----------- | ------------- |
-| PCSpecialist Recoil 16 AMD | `X6FR57TY` | N.1.39PCS10 | 7.2.14-arch1-1 |
+| PCSpecialist Recoil 16 AMD | `X6FR57TY` | N.1.39PCS10 | 7.3.10-arch1-1 |
 
 Other ITE 8291 rev 0.03 keyboards (`048d:6004/6006/600b/ce00`) should work
 with `ite8291-mono` too. Unlisted boards get tuxedo-drivers' default white

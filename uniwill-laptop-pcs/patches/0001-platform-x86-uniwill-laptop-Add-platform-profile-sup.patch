@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Mohamed Jouini <amad3v@gmail.com>
-Date: Sat, 26 Sep 2026 17:27:40 +0100
-Subject: [PATCH 2/4] platform/x86: uniwill-laptop: Add platform profile
+Date: Fri, 25 Dec 2026 12:00:00 +0100
+Subject: [PATCH 1/3] platform/x86: uniwill-laptop: Add platform profile
  support
 
 The EC exposes the three firmware power modes (BIOS "office",
@@ -17,13 +17,16 @@ mode itself until the OS sets one, afterwards it just reports
 UNIWILL_OSD_PERFORMANCE_MODE_TOGGLE, so notify userspace if the EC
 already switched and cycle the profile otherwise.
 
+The Recoil 16 gets a descriptor of its own, so the feature stays off on
+the other devices sharing gmxixxx_xxxx45xx_xxxx55xx_xxxx57xx_descriptor.
+
 Signed-off-by: Mohamed Jouini <amad3v@gmail.com>
 ---
- drivers/platform/x86/uniwill/uniwill-acpi.c | 133 +++++++++++++++++++-
- 1 file changed, 132 insertions(+), 1 deletion(-)
+ drivers/platform/x86/uniwill/uniwill-acpi.c | 146 +++++++++++++++++++-
+ 1 file changed, 145 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/platform/x86/uniwill/uniwill-acpi.c b/drivers/platform/x86/uniwill/uniwill-acpi.c
-index 3898b70..5ec46e0 100644
+index 060324e..e33ee28 100644
 --- a/drivers/platform/x86/uniwill/uniwill-acpi.c
 +++ b/drivers/platform/x86/uniwill/uniwill-acpi.c
 @@ -39,6 +39,7 @@
@@ -34,7 +37,7 @@ index 3898b70..5ec46e0 100644
  #include <linux/pm.h>
  #include <linux/printk.h>
  #include <linux/regmap.h>
-@@ -155,6 +156,15 @@
+@@ -185,6 +186,15 @@
  #define FAN_MODE_HIGH			BIT(5)
  #define FAN_MODE_BOOST			BIT(6)
  #define FAN_MODE_USER			BIT(7)
@@ -50,15 +53,15 @@ index 3898b70..5ec46e0 100644
  
  #define EC_ADDR_PWM_1			0x075B
  
-@@ -333,6 +343,7 @@
- #define UNIWILL_FEATURE_SECONDARY_FAN		BIT(9)
- #define UNIWILL_FEATURE_NVIDIA_CTGP_CONTROL	BIT(10)
- #define UNIWILL_FEATURE_USB_C_POWER_PRIORITY	BIT(11)
-+#define UNIWILL_FEATURE_PERFORMANCE_MODES	BIT(12)
+@@ -370,6 +380,7 @@
+ #define UNIWILL_FEATURE_KEYBOARD_BACKLIGHT	BIT(12)
+ #define UNIWILL_FEATURE_AC_AUTO_BOOT		BIT(13)
+ #define UNIWILL_FEATURE_USB_POWERSHARE		BIT(14)
++#define UNIWILL_FEATURE_PERFORMANCE_MODES	BIT(15)
  
  enum usb_c_power_priority_options {
  	USB_C_POWER_PRIORITY_CHARGING = 0,
-@@ -367,6 +378,8 @@ struct uniwill_data {
+@@ -419,6 +430,8 @@ struct uniwill_data {
  	struct notifier_block nb;
  	struct mutex usb_c_power_priority_lock; /* Protects dependent bit write and state safe */
  	enum usb_c_power_priority_options last_usb_c_power_priority_option;
@@ -67,31 +70,31 @@ index 3898b70..5ec46e0 100644
  };
  
  struct uniwill_battery_entry {
-@@ -541,6 +554,7 @@ static bool uniwill_writeable_reg(struct device *dev, unsigned int reg)
- {
+@@ -601,6 +614,7 @@ static bool uniwill_writeable_reg(struct device *dev, unsigned int reg)
  	switch (reg) {
+ 	case EC_ADDR_OEM_9:
  	case EC_ADDR_AP_OEM:
 +	case EC_ADDR_MANUAL_FAN_CTRL:
  	case EC_ADDR_LIGHTBAR_AC_CTRL:
  	case EC_ADDR_LIGHTBAR_AC_RED:
  	case EC_ADDR_LIGHTBAR_AC_GREEN:
-@@ -581,6 +595,7 @@ static bool uniwill_readable_reg(struct device *dev, unsigned int reg)
+@@ -647,6 +661,7 @@ static bool uniwill_readable_reg(struct device *dev, unsigned int reg)
  	case EC_ADDR_LIGHTBAR_AC_GREEN:
  	case EC_ADDR_LIGHTBAR_AC_BLUE:
  	case EC_ADDR_BIOS_OEM:
 +	case EC_ADDR_MANUAL_FAN_CTRL:
  	case EC_ADDR_PWM_1:
  	case EC_ADDR_PWM_2:
- 	case EC_ADDR_TRIGGER:
-@@ -614,6 +629,7 @@ static bool uniwill_volatile_reg(struct device *dev, unsigned int reg)
+ 	case EC_ADDR_SUPPORT_1:
+@@ -687,6 +702,7 @@ static bool uniwill_volatile_reg(struct device *dev, unsigned int reg)
  	case EC_ADDR_SECOND_FAN_RPM_2:
  	case EC_ADDR_BAT_ALERT:
  	case EC_ADDR_BIOS_OEM:
 +	case EC_ADDR_MANUAL_FAN_CTRL:
  	case EC_ADDR_PWM_1:
  	case EC_ADDR_PWM_2:
- 	case EC_ADDR_TRIGGER:
-@@ -1743,6 +1759,110 @@ static int uniwill_battery_init(struct uniwill_data *data)
+ 	case EC_ADDR_SUPPORT_1:
+@@ -2227,6 +2243,110 @@ static int uniwill_battery_init(struct uniwill_data *data)
  	return devm_battery_hook_register(data->dev, &data->hook);
  }
  
@@ -202,10 +205,10 @@ index 3898b70..5ec46e0 100644
  static int uniwill_notifier_call(struct notifier_block *nb, unsigned long action, void *dummy)
  {
  	struct uniwill_data *data = container_of(nb, struct uniwill_data, nb);
-@@ -1789,6 +1909,12 @@ static int uniwill_notifier_call(struct notifier_block *nb, unsigned long action
- 		sysfs_notify(&data->dev->kobj, NULL, "fn_lock");
+@@ -2298,6 +2418,12 @@ static int uniwill_notifier_call(struct notifier_block *nb, unsigned long action
+ 			return NOTIFY_DONE;
  
- 		return NOTIFY_OK;
+ 		return notifier_from_errno(uniwill_notify_kbd_led(data, 4));
 +	case UNIWILL_OSD_PERFORMANCE_MODE_TOGGLE:
 +		if (uniwill_device_supports(data, UNIWILL_FEATURE_PERFORMANCE_MODES)) {
 +			uniwill_platform_profile_button(data);
@@ -215,7 +218,7 @@ index 3898b70..5ec46e0 100644
  	default:
  		mutex_lock(&data->input_lock);
  		sparse_keymap_report_event(data->input_device, action, 1, true);
-@@ -1917,6 +2043,10 @@ static int uniwill_probe(struct platform_device *pdev)
+@@ -2434,6 +2560,10 @@ static int uniwill_probe(struct platform_device *pdev)
  	if (ret < 0)
  		return ret;
  
@@ -226,16 +229,36 @@ index 3898b70..5ec46e0 100644
  	return uniwill_input_init(data);
  }
  
-@@ -2226,7 +2356,8 @@ static struct uniwill_device_descriptor pcs_recoil16_amd_descriptor __initdata =
- 		    UNIWILL_FEATURE_GPU_TEMP |
- 		    UNIWILL_FEATURE_PRIMARY_FAN |
- 		    UNIWILL_FEATURE_SECONDARY_FAN |
--		    UNIWILL_FEATURE_NVIDIA_CTGP_CONTROL,
-+		    UNIWILL_FEATURE_NVIDIA_CTGP_CONTROL |
-+		    UNIWILL_FEATURE_PERFORMANCE_MODES,
+@@ -2990,6 +3120,20 @@ static struct uniwill_device_descriptor gmxixxx_xxxx45xx_xxxx55xx_xxxx57xx_descr
+ 		    UNIWILL_FEATURE_USB_POWERSHARE,
  };
  
- static int phxtxx1_probe(struct uniwill_data *data)
++static struct uniwill_device_descriptor pcs_recoil16_amd_descriptor __initdata = {
++	.features = UNIWILL_FEATURE_FN_LOCK |
++		    UNIWILL_FEATURE_SUPER_KEY |
++		    UNIWILL_FEATURE_BATTERY_CHARGE_MODES |
++		    UNIWILL_FEATURE_CPU_TEMP |
++		    UNIWILL_FEATURE_GPU_TEMP |
++		    UNIWILL_FEATURE_PRIMARY_FAN |
++		    UNIWILL_FEATURE_SECONDARY_FAN |
++		    UNIWILL_FEATURE_NVIDIA_CTGP_CONTROL |
++		    UNIWILL_FEATURE_AC_AUTO_BOOT |
++		    UNIWILL_FEATURE_USB_POWERSHARE |
++		    UNIWILL_FEATURE_PERFORMANCE_MODES,
++};
++
+ static int phxtuxx_phxtrxx_probe(struct uniwill_data *data)
+ {
+ 	unsigned int value;
+@@ -3510,7 +3654,7 @@ static const struct dmi_system_id uniwill_dmi_table[] __initconst = {
+ 			DMI_MATCH(DMI_SYS_VENDOR, "PCSpecialist"),
+ 			DMI_EXACT_MATCH(DMI_BOARD_NAME, "X6FR57TY"),
+ 		},
+-		.driver_data = &gmxixxx_xxxx45xx_xxxx55xx_xxxx57xx_descriptor,
++		.driver_data = &pcs_recoil16_amd_descriptor,
+ 	},
+ 	{
+ 		.ident = "TUXEDO Stellaris 16 Gen7 Intel",
 -- 
-2.55.0
+2.98.0
 

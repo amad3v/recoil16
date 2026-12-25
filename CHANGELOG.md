@@ -7,6 +7,26 @@ also covered `recoil16ctl`, which shared one version with the drivers; from
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+
+- Boot when the charger is connected (`ac_auto_boot`) and USB ports powered
+  while the laptop is off or hibernating (`usb_powershare_high`), from the 7.4
+  driver. Don't turn both on. `recoil16ctl` 1.6.0 has commands for them.
+  `usb_powershare_high` is off again after the next power-off and boot.
+
+### Changed
+
+- `uniwill-laptop` is now based on Linux 7.4 (was 7.2). The Recoil 16's DMI
+  entry and the Sc key are upstream since 7.4, so those two patches are gone;
+  the power modes and the battery's real health are still only in this package.
+- Still builds on 7.2 and 7.3, and is ready for the kernel after 7.4, which
+  renames a battery function that 1.5.0 needs.
+- `recoil16-dkms` depends on `recoil16ctl`. Upgrading from 1.3.0 or older:
+  remove `recoil16-dkms` first, then install it again.
+- README: tested on kernel 7.3.10.
+
 ## [1.5.0] - 2026-11-02
 
 ### Changed
@@ -117,6 +137,7 @@ the UPower issue above breaks.
   keyboard locks and screen rotation, with man pages and shell completions.
 - DKMS packaging, Arch PKGBUILD, install scripts and a KDE shortcut for Sc.
 
+[1.6.0]: https://github.com/amad3v/recoil16/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/amad3v/recoil16/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/amad3v/recoil16/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/amad3v/recoil16/compare/v1.2.1...v1.3.0

@@ -1,4 +1,4 @@
-.TH RECOIL16 7 "2026-11-02" "recoil16" "recoil16"
+.TH RECOIL16 7 "2026-12-25" "recoil16" "recoil16"
 .SH NAME
 recoil16 \- drivers and tools for the PCSpecialist Recoil 16 AMD (TUXEDO Stellaris 16 Gen7)
 .SH DESCRIPTION
@@ -7,7 +7,8 @@ The recoil16 package builds four kernel modules with DKMS and installs
 .TP
 .B uniwill-laptop
 Fn keys (keyboard backlight, Sc), firmware power modes as a platform profile,
-battery charge modes and health, Fn lock, Super-key lock, fan and temperature sensors.
+battery charge modes and health, Fn lock, Super-key lock, fan and temperature sensors,
+boot on AC and USB power while off.
 Replaces the stock module; needs kernel 7.2 or newer.
 .TP
 .B ite8291-mono
@@ -78,7 +79,7 @@ Installed by the \fBrecoil16ctl\fR package, not this one.
 .I /usr/src/recoil16-VERSION/
 Module sources for DKMS.
 .SH REMOVAL
-With the Arch package: \fBsudo pacman \-R recoil16-dkms\fR (or \fBrecoil16-dkms-git\fR), then reboot.
+With the Arch packages: \fBsudo pacman \-R recoil16-dkms recoil16ctl\fR (or the \fB\-git\fR packages), then reboot.
 With the install script: \fBsudo scripts/uninstall.sh\fR from the source tree,
 then reboot. Either way this removes the modules; the charge-mode boot rule
 belongs to \fBrecoil16ctl\fR and is removed with it (its package, or its own
